@@ -1,8 +1,9 @@
 package com.fredericoapolonia.coverflexsuresync.service
 
+import com.fredericoapolonia.coverflexsuresync.config.SyncProperties
+import com.fredericoapolonia.coverflexsuresync.model.SyncTransaction
 import com.fredericoapolonia.coverflexsuresync.model.request.coverflex.Movement
-import com.fredericoapolonia.coverflexsuresync.model.request.sure.Transaction
-import com.fredericoapolonia.coverflexsuresync.model.request.sure.TransactionNature
+import org.springframework.beans.factory.ObjectProvider
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
 import java.time.LocalDate
@@ -10,40 +11,47 @@ import java.time.ZoneOffset
 
 @Service
 class CoverflexSureSyncService(
-    private val sureService: SureService,
-    private val coverflexService: CoverflexService
+    private val sureServiceProvider: ObjectProvider<SureService>,
+    private val actualServiceProvider: ObjectProvider<ActualService>,
+    private val coverflexService: CoverflexService,
+    private val syncProperties: SyncProperties
 ) {
 
     private val logger = LoggerFactory.getLogger(CoverflexSureSyncService::class.java)
 
     suspend fun syncCoverflex() {
-        val lastUploadedTransaction = sureService.getLatestTransaction()
+        val sureService = sureServiceProvider.ifAvailable
+        val actualService = actualServiceProvider.ifAvailable
+        require(sureService != null || actualService != null) { "At least one sync target must be configured" }
 
-        val startingDate = lastUploadedTransaction?.date?.plusDays(1) ?: LocalDate.MIN
+        val latestTransactionDates = listOfNotNull(
+            if (syncProperties.hasTarget("sure")) sureService?.getLatestTransaction()?.date else null,
+            if (syncProperties.hasTarget("actual")) actualService?.getLatestTransaction() else null,
+        )
+
+        val startingDate = latestTransactionDates.minOrNull()?.plusDays(1) ?: LocalDate.MIN
         val endDate = LocalDate.now()
 
-        val pendingTransactions = coverflexService
-            .retrieveMovements(startingDate, endDate)
-            .map { it.toSureTransaction() }
+        val movements = coverflexService.retrieveMovements(startingDate, endDate)
+        val transactions = movements.map { it.toSyncTransaction() }
 
-        logger.info("There are ${pendingTransactions.count()} pending transactions to be uploaded")
-        val uploadResult = sureService.uploadAll(pendingTransactions)
-
-        logger.info("Uploaded ${uploadResult.success} transactions, ${uploadResult.failed} failed to upload")
+        logger.info("There are ${movements.count()} pending transactions to be uploaded")
+        sureService?.let {
+            val uploadResult = it.uploadAll(transactions)
+            logger.info("Uploaded ${uploadResult.success} transactions to Sure, ${uploadResult.failed} failed")
+        }
+        actualService?.uploadAll(transactions)
+        logger.info("Uploaded ${movements.count()} transactions to configured targets")
     }
 
-    private fun Movement.toSureTransaction() = Transaction(
-        accountId = sureService.sureAccountUuid,
+    private fun Movement.toSyncTransaction() = SyncTransaction(
+        id = id,
         date = executedAt.atZone(ZoneOffset.UTC).toLocalDate(),
-        amount = amount.amount / 100.00,
-        name = merchantName ?: "NO_NAME",
+        amountMinor = amount.amount,
+        name = merchantName ?: name ?: "NO_NAME",
         description = description,
         currency = amount.currency,
-        nature = if (isDebit) {
-            TransactionNature.EXPENSE
-        } else {
-            TransactionNature.INCOME
-        }
+        isDebit = isDebit,
     )
 
 }
