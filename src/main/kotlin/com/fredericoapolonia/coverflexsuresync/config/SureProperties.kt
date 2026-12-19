@@ -5,7 +5,7 @@ import java.util.UUID
 
 @ConfigurationProperties(prefix = "sure")
 class SureProperties(
-    val url: String,
-    val apiKey: String,
-    val targetAccountName: String,
+    val url: String = "",
+    val apiKey: String = "",
+    val targetAccountName: String = "coverflex",
 )

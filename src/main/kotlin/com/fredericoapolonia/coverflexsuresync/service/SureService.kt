@@ -9,8 +9,10 @@ import com.fredericoapolonia.coverflexsuresync.exception.SureUnauthorizedExcepti
 import com.fredericoapolonia.coverflexsuresync.exception.SureValidationException
 import com.fredericoapolonia.coverflexsuresync.model.request.sure.ResponseTransaction
 import com.fredericoapolonia.coverflexsuresync.model.request.sure.Transaction
+import com.fredericoapolonia.coverflexsuresync.model.request.sure.TransactionNature
 import com.fredericoapolonia.coverflexsuresync.model.request.sure.TransactionRequest
 import com.fredericoapolonia.coverflexsuresync.model.request.sure.UploadResult
+import com.fredericoapolonia.coverflexsuresync.model.SyncTransaction
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -18,8 +20,10 @@ import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.ResourceAccessException
 import java.time.LocalDate
 import java.util.UUID
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression
 
 @Service
+@ConditionalOnExpression("'\${sync.targets:sure}'.contains('sure')")
 class SureService(
     private val sureApi: SureAPI,
     private val sureProperties: SureProperties
@@ -42,7 +46,7 @@ class SureService(
         logger.error("Error fetching latest transaction", e as Exception)
     }.getOrNull()
 
-    fun uploadAll(transactions: List<Transaction>): UploadResult {
+    fun uploadAll(transactions: List<SyncTransaction>): UploadResult {
         var success = 0
         var failed = 0
 
@@ -53,9 +57,9 @@ class SureService(
         return UploadResult(success = success, failed = failed)
     }
 
-    private fun uploadTransaction(transaction: Transaction) = runCatching {
-            logger.info("Uploading ${transaction.name} - ${transaction.date} - ${transaction.amount}")
-            sureApi.createTransaction(transaction = TransactionRequest(transaction))
+    private fun uploadTransaction(transaction: SyncTransaction) = runCatching {
+            logger.info("Uploading ${transaction.name} - ${transaction.date} - ${transaction.amountMinor}")
+            sureApi.createTransaction(transaction = TransactionRequest(transaction.toSureTransaction()))
         }.onFailure { e ->
             when {
                 e is HttpClientErrorException && e.statusCode == HttpStatus.UNPROCESSABLE_ENTITY -> {
@@ -91,5 +95,15 @@ class SureService(
             else -> throw SureException("Unexpected error calling Sure API: ${e.message}", e)
         }
     }
+
+    private fun SyncTransaction.toSureTransaction() = Transaction(
+        accountId = sureAccountUuid,
+        date = date,
+        amount = amountMinor / 100.00,
+        name = name,
+        description = description,
+        currency = currency,
+        nature = if (isDebit) TransactionNature.EXPENSE else TransactionNature.INCOME,
+    )
 
 }
