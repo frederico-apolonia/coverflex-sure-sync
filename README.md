@@ -1,6 +1,6 @@
 # coverflex-sure-sync
 
-A small Kotlin + Spring Boot service that copies [Coverflex](https://www.coverflex.com) movements into [Sure](https://github.com/we-promise/sure) and/or [Actual Budget](https://actualbudget.org) (through the [actual-http-api](https://github.com/jhonderson/actual-http-api) bridge).
+A small Kotlin + Spring Boot service that copies [Coverflex](https://www.coverflex.com) movements into [Sure](https://github.com/we-promise/sure) and/or [Actual Budget](https://actualbudget.org) (through the official [`@actual-app/api`](https://actualbudget.org/docs/api/) Node client, bundled in the Docker image; no extra container needed).
 
 Sync is one-way (Coverflex → target) and runs:
 
@@ -14,7 +14,8 @@ For each target, the sync starts the day after the latest transaction already in
 
 - Java 21 (to build/run locally), or Docker
 - A Coverflex account
-- A Sure instance and/or an Actual Budget instance with `actual-http-api`
+- A Sure instance and/or an Actual Budget server
+- For Actual when running outside Docker: Node.js 22+ and `cd actual && npm ci` (the Docker image already includes both)
 
 ## Configuration
 
@@ -30,10 +31,11 @@ Settings are Spring properties, so they can be set as environment variables (`SU
 | `sure.url` | `SURE_URL` | – | Sure base URL |
 | `sure.api-key` | `SURE_API_KEY` | – | Sure API key |
 | `sure.target-account-name` | `SURE_TARGET_ACCOUNT_NAME` | `coverflex` | Sure destination account |
-| `actual.url` | `ACTUAL_URL` | – | `actual-http-api` base URL, e.g. `http://actual-http-api:5007/` |
-| `actual.api-key` | `ACTUAL_API_KEY` | – | API key configured in `actual-http-api` |
-| `actual.budget-sync-id` | `ACTUAL_BUDGET_SYNC_ID` | – | Actual: Settings → Show advanced settings → Sync ID |
-| `actual.target-account-name` | `ACTUAL_TARGET_ACCOUNT_NAME` | `coverflex` | Actual destination account |
+| `actual.url` | `ACTUAL_URL` | – | Actual server URL, e.g. `http://actual:5006` |
+| `actual.api-key` | `ACTUAL_API_KEY` | – | Actual API key: Settings → General → Security → API keys |
+| `actual.budget-sync-id` | `ACTUAL_BUDGET_SYNC_ID` | – | Actual: Settings → Show advanced settings → **Sync ID** (not the account ID) |
+| `actual.target-account-name` | `ACTUAL_TARGET_ACCOUNT_NAME` | `coverflex` | Actual destination account (case-insensitive substring match, open accounts only) |
+| `actual.data-dir` | `ACTUAL_DATA_DIR` | `actual-data` | Local cache of the downloaded budget. Mount a volume to keep it between restarts |
 
 The `sure.*` properties are only needed when `sure` is in `sync.targets`; likewise for `actual.*`. The Coverflex properties are always required.
 

@@ -8,4 +8,8 @@ data class ActualProperties(
     val apiKey: String = "",
     val budgetSyncId: String = "",
     val targetAccountName: String = "coverflex",
+    val nodeCommand: String = "node",
+    val scriptPath: String = "actual/actual-cli.mjs",
+    val dataDir: String = "actual-data",
+    val timeoutSeconds: Long = 120,
 )

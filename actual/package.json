@@ -1,0 +1,10 @@
+{
+  "name": "coverflex-sure-sync-actual",
+  "private": true,
+  "type": "module",
+  "description": "Thin CLI around @actual-app/api, called by the Kotlin service",
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "@actual-app/api": "26.12.0"
+  }
+}

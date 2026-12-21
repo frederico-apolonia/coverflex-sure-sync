@@ -38,3 +38,7 @@ out/
 
 ### Kotlin ###
 .kotlin
+
+### Node (Actual client) ###
+actual/node_modules/
+actual-data/
