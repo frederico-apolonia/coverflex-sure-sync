@@ -22,15 +22,21 @@ class ActualService(
             ?: throw ActualException("No Actual account found for '${actualProperties.targetAccountName}'")
     }
 
-    fun getLatestTransaction(): LocalDate? = actualApi
-        .listTransactions(
-            actualProperties.budgetSyncId,
-            account.id,
-            LocalDate.of(1970, 1, 1).toString(),
-            LocalDate.now().toString()
-        )
-        .data
-        .maxOfOrNull { LocalDate.parse(it.date) }
+    fun getLatestTransaction(): LocalDate? = try {
+        actualApi
+            .listTransactions(
+                actualProperties.budgetSyncId,
+                account.id,
+                LocalDate.of(1970, 1, 1).toString(),
+                LocalDate.now().toString()
+            )
+            .data
+            .maxOfOrNull { LocalDate.parse(it.date) }
+    } catch (e: ActualException) {
+        throw e
+    } catch (e: Exception) {
+        throw ActualException("Could not fetch latest transaction: ${e.message}", e)
+    }
 
     fun uploadAll(transactions: List<SyncTransaction>) {
         if (transactions.isEmpty()) return

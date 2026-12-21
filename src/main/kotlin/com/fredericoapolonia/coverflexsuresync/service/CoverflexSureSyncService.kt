@@ -9,6 +9,9 @@ import org.springframework.stereotype.Service
 import java.time.LocalDate
 import java.time.ZoneOffset
 
+// Coverflex rejects absurd dates such as LocalDate.MIN with a 500.
+private val FIRST_SYNC_DATE = LocalDate.of(2000, 1, 1)
+
 @Service
 class CoverflexSureSyncService(
     private val sureServiceProvider: ObjectProvider<SureService>,
@@ -24,12 +27,16 @@ class CoverflexSureSyncService(
         val actualService = actualServiceProvider.ifAvailable
         require(sureService != null || actualService != null) { "At least one sync target must be configured" }
 
+        // A failed lookup throws (aborting this sync) instead of looking like an empty account.
+        // An empty target account genuinely means "sync everything", starting at FIRST_SYNC_DATE.
         val latestTransactionDates = listOfNotNull(
-            if (syncProperties.hasTarget("sure")) sureService?.getLatestTransaction()?.date else null,
-            if (syncProperties.hasTarget("actual")) actualService?.getLatestTransaction() else null,
+            if (syncProperties.hasTarget("sure") && sureService != null)
+                sureService.getLatestTransaction()?.date ?: FIRST_SYNC_DATE.minusDays(1) else null,
+            if (syncProperties.hasTarget("actual") && actualService != null)
+                actualService.getLatestTransaction() ?: FIRST_SYNC_DATE.minusDays(1) else null,
         )
 
-        val startingDate = latestTransactionDates.minOrNull()?.plusDays(1) ?: LocalDate.MIN
+        val startingDate = latestTransactionDates.minOrNull()?.plusDays(1) ?: FIRST_SYNC_DATE
         val endDate = LocalDate.now()
 
         val movements = coverflexService.retrieveMovements(startingDate, endDate)
