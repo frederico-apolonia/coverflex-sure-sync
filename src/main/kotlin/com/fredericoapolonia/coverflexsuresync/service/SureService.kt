@@ -38,13 +38,15 @@ class SureService(
             }?.id ?: throw SureException("No Coverflex account found!")
     }
 
-    fun getLatestTransaction(): ResponseTransaction? = runCatching {
+    fun getLatestTransaction(): ResponseTransaction? = try {
         sureApi
             .listTransactions(sureAccountUuid)
             .transactions.maxByOrNull { it.date }
-    }.onFailure { e ->
-        logger.error("Error fetching latest transaction", e as Exception)
-    }.getOrNull()
+    } catch (e: SureException) {
+        throw e
+    } catch (e: Exception) {
+        throw SureException("Could not fetch latest transaction: ${e.message}", e)
+    }
 
     fun uploadAll(transactions: List<SyncTransaction>): UploadResult {
         var success = 0
